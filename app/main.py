@@ -1,0 +1,134 @@
+from fastapi import FastAPI, HTTPException
+
+from app.seed import seed_data
+from app.tools.alert_tools import acknowledge_alert, get_open_alerts
+from app.tools.delivery_tools import get_delivery_details, get_upcoming_deliveries
+from app.tools.risk_tools import analyze_delivery_risk, analyze_upcoming_delivery_risks
+from app.tools.supplier_tools import get_supplier_updates
+
+
+app = FastAPI(
+    title="OpsInsight Agent API",
+    description=(
+        "A proof-of-concept manager assistant backend for supply chain "
+        "and delivery risk analysis."
+    ),
+    version="0.1.0",
+)
+
+
+@app.get("/")
+def root() -> dict:
+    return {
+        "message": "OpsInsight Agent API is running.",
+        "docs": "/docs",
+        "health": "/health",
+    }
+
+
+@app.get("/health")
+def health_check() -> dict:
+    return {
+        "status": "ok",
+        "service": "opsinsight-agent",
+        "version": "0.1.0",
+    }
+
+
+@app.post("/seed")
+def seed_database() -> dict:
+    seed_data()
+    return {
+        "success": True,
+        "message": "Database seeded successfully.",
+    }
+
+
+@app.get("/deliveries")
+def list_upcoming_deliveries(today: str = "2026-07-03", days: int = 14) -> dict:
+    deliveries = get_upcoming_deliveries(today=today, days=days)
+
+    return {
+        "count": len(deliveries),
+        "deliveries": deliveries,
+    }
+
+
+@app.get("/deliveries/{delivery_code}")
+def get_delivery(delivery_code: str) -> dict:
+    delivery = get_delivery_details(delivery_code)
+
+    if delivery is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Delivery {delivery_code} not found.",
+        )
+
+    return delivery
+
+
+@app.get("/risks")
+def list_delivery_risks(today: str = "2026-07-03", days: int = 14) -> dict:
+    risks = analyze_upcoming_delivery_risks(today=today, days=days)
+
+    return {
+        "count": len(risks),
+        "risks": risks,
+    }
+
+
+@app.get("/risks/{delivery_code}")
+def get_delivery_risk(delivery_code: str, today: str = "2026-07-03") -> dict:
+    risk = analyze_delivery_risk(delivery_code=delivery_code, today=today)
+
+    if risk.get("found") is False:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Delivery {delivery_code} not found.",
+        )
+
+    return risk
+
+
+@app.get("/alerts")
+def list_open_alerts() -> dict:
+    alerts = get_open_alerts()
+
+    return {
+        "count": len(alerts),
+        "alerts": alerts,
+    }
+
+
+@app.post("/alerts/{alert_code}/ack")
+def acknowledge_existing_alert(alert_code: str) -> dict:
+    result = acknowledge_alert(alert_code)
+
+    if not result["success"]:
+        raise HTTPException(
+            status_code=404,
+            detail=result["message"],
+        )
+
+    return result
+
+
+@app.get("/supplier-updates")
+def list_supplier_updates() -> dict:
+    updates = get_supplier_updates()
+
+    return {
+        "count": len(updates),
+        "updates": updates,
+    }
+
+
+@app.get("/supplier-updates/{supplier_code}")
+def list_updates_for_supplier(supplier_code: str) -> dict:
+    updates = get_supplier_updates(supplier_code=supplier_code)
+
+    return {
+        "count": len(updates),
+        "supplier_code": supplier_code,
+        "updates": updates,
+    }
