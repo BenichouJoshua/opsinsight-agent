@@ -5,6 +5,9 @@ from app.tools.alert_tools import acknowledge_alert, get_open_alerts
 from app.tools.delivery_tools import get_delivery_details, get_upcoming_deliveries
 from app.tools.risk_tools import analyze_delivery_risk, analyze_upcoming_delivery_risks
 from app.tools.supplier_tools import get_supplier_updates
+from app.agent.orchestrator import handle_chat_message
+from app.schemas import ChatRequest, ChatResponse
+from app.services.briefing_service import build_morning_briefing
 
 
 app = FastAPI(
@@ -42,6 +45,32 @@ def seed_database() -> dict:
         "success": True,
         "message": "Database seeded successfully.",
     }
+
+
+@app.post("/chat", response_model=ChatResponse)
+def chat(request: ChatRequest) -> ChatResponse:
+    """
+    Chat with the assistant.
+
+    Sprint 4 version:
+    This does not use an LLM yet.
+    It uses a deterministic orchestrator to route known intents
+    to the right business services.
+    """
+    result = handle_chat_message(
+        message=request.message,
+        today=request.today,
+    )
+
+    return ChatResponse(**result)
+
+
+@app.get("/briefing")
+def get_morning_briefing(today: str = "2026-07-03") -> dict:
+    """
+    Return the morning operational briefing.
+    """
+    return build_morning_briefing(today=today)
 
 
 @app.get("/deliveries")
