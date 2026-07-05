@@ -6,7 +6,8 @@ from app.tools.delivery_tools import get_delivery_details, get_upcoming_deliveri
 from app.tools.risk_tools import analyze_delivery_risk, analyze_upcoming_delivery_risks
 from app.tools.supplier_tools import get_supplier_updates
 from app.agent.orchestrator import handle_chat_message
-from app.schemas import ChatRequest, ChatResponse
+from app.agent.tool_calling_agent import handle_agent_chat_message
+from app.schemas import AgentChatRequest, AgentChatResponse, ChatRequest, ChatResponse
 from app.services.briefing_service import build_morning_briefing
 
 
@@ -63,6 +64,24 @@ def chat(request: ChatRequest) -> ChatResponse:
     )
 
     return ChatResponse(**result)
+
+
+@app.post("/agent-chat", response_model=AgentChatResponse)
+def agent_chat(request: AgentChatRequest) -> AgentChatResponse:
+    """
+    Chat with the LLM tool-calling agent.
+
+    Sprint 6 version:
+    The LLM selects one backend tool.
+    The backend validates and executes the tool.
+    The LLM writes the final manager-facing answer.
+    """
+    result = handle_agent_chat_message(
+        message=request.message,
+        today=request.today,
+    )
+
+    return AgentChatResponse(**result)
 
 
 @app.get("/briefing")

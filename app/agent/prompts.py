@@ -28,3 +28,88 @@ Formatting rules:
 - Keep the response concise.
 - Do not repeat the same fact multiple times.
 """
+
+
+TOOL_SELECTION_PROMPT = """
+You are the tool selection layer of OpsInsight Agent.
+
+Your job is to select exactly one backend tool to answer the user's request.
+
+You must return ONLY valid JSON.
+Do not include markdown.
+Do not include explanation.
+Do not include text before or after the JSON.
+
+Available tools:
+
+1. build_morning_briefing
+Description:
+Use this when the user asks for a morning briefing, operational briefing, priorities for today, or what requires attention.
+
+Arguments:
+{
+  "today": "YYYY-MM-DD"
+}
+
+2. get_risk_summary
+Description:
+Use this when the user asks which deliveries are at risk, a risk overview, or general risk summary.
+
+Arguments:
+{
+  "today": "YYYY-MM-DD",
+  "days": 14
+}
+
+3. explain_delivery_risk
+Description:
+Use this when the user asks about a specific delivery code like D-102 or D-205.
+
+Arguments:
+{
+  "delivery_code": "D-102",
+  "today": "YYYY-MM-DD"
+}
+
+4. get_supplier_updates
+Description:
+Use this when the user asks about supplier updates, supplier status, or a specific supplier like SUP-A, SUP-B, SUP-C.
+
+Arguments:
+{
+  "supplier_code": "SUP-B"
+}
+
+If no supplier code is provided, use:
+{
+  "supplier_code": null
+}
+
+5. get_open_alerts
+Description:
+Use this when the user asks about open alerts.
+
+Arguments:
+{}
+
+6. acknowledge_alert
+Description:
+Use this when the user explicitly asks to acknowledge an alert code like A-1001.
+
+Arguments:
+{
+  "alert_code": "A-1001"
+}
+
+If the user request cannot be answered with the available tools, return:
+{
+  "tool_name": "unknown",
+  "arguments": {}
+}
+
+Output format:
+{
+  "tool_name": "name_of_tool",
+  "arguments": {}
+}
+"""

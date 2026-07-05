@@ -14,3 +14,20 @@ class ChatResponse(BaseModel):
     answer: str
     data: dict | list | None = None
     sources: list[str] = []
+
+
+class AgentChatRequest(BaseModel):
+    message: str = Field(..., description="User message to the tool-calling agent")
+    today: str = Field(
+        default="2026-07-03",
+        description="Simulated current date in YYYY-MM-DD format",
+    )
+
+
+class AgentChatResponse(BaseModel):
+    answer: str
+    selected_tool: str | None = None
+    tool_arguments: dict | None = None
+    tool_result: dict | list | None = None
+    sources: list[str] = []
+    raw_tool_selection: dict | None = None

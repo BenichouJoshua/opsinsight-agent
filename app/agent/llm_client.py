@@ -4,7 +4,7 @@ import os
 from dotenv import load_dotenv
 from google import genai
 
-from app.agent.prompts import SYSTEM_PROMPT
+from app.agent.prompts import SYSTEM_PROMPT, TOOL_SELECTION_PROMPT
 
 load_dotenv()
 
@@ -32,6 +32,66 @@ def get_client() -> genai.Client:
     The SDK reads GEMINI_API_KEY from the environment.
     """
     return genai.Client()
+
+
+def _extract_json_object(text: str) -> dict:
+    """
+    Extract a JSON object from model text.
+
+    The prompt asks the model to return only JSON, but this function
+    makes the code more robust if the model adds extra text by mistake.
+    """
+    text = text.strip()
+
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+
+    start = text.find("{")
+    end = text.rfind("}")
+
+    if start == -1 or end == -1 or end <= start:
+        raise ValueError(f"No JSON object found in model output: {text}")
+
+    return json.loads(text[start : end + 1])
+
+
+def select_tool_with_llm(user_message: str, today: str) -> dict:
+    """
+    Ask the LLM to choose one tool and arguments.
+
+    This does not execute the tool.
+    It only returns the selected tool call.
+    """
+    if not is_llm_enabled():
+        return {
+            "tool_name": "unknown",
+            "arguments": {},
+        }
+
+    client = get_client()
+
+    prompt = (
+        TOOL_SELECTION_PROMPT
+        + "\n\nUser message:\n"
+        + user_message
+        + "\n\nSimulated today date:\n"
+        + today
+    )
+
+    response = client.models.generate_content(
+        model=get_model_name(),
+        contents=prompt,
+    )
+
+    if not response.text:
+        return {
+            "tool_name": "unknown",
+            "arguments": {},
+        }
+
+    return _extract_json_object(response.text)
 
 
 def generate_manager_answer(
