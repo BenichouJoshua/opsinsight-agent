@@ -1,5 +1,6 @@
 import json
 
+from app.tools.agent_log_tools import log_agent_tool_call
 from app.agent.llm_client import generate_manager_answer, select_tool_with_llm
 from app.agent.tool_registry import execute_tool
 
@@ -29,7 +30,8 @@ def handle_agent_chat_message(message: str, today: str) -> dict:
     Steps:
     1. Ask the LLM to select a tool.
     2. Validate and execute the selected tool through the registry.
-    3. Ask the LLM to generate a final manager-facing answer from the tool result.
+    3. Log the tool decision and execution result.
+    4. Ask the LLM to generate a final manager-facing answer from the tool result.
     """
     tool_selection = select_tool_with_llm(
         user_message=message,
@@ -48,7 +50,20 @@ def handle_agent_chat_message(message: str, today: str) -> dict:
         today=today,
     )
 
+    success = bool(tool_execution.get("success", False))
     sources = tool_execution.get("sources", [])
+    error = tool_execution.get("error")
+
+    log_entry = log_agent_tool_call(
+        user_message=message,
+        selected_tool=tool_name,
+        tool_arguments=arguments,
+        success=success,
+        sources=sources,
+        raw_tool_selection=tool_selection,
+        error=error,
+    )
+
     fallback_answer = _fallback_answer_for_tool_result(
         tool_name=tool_name,
         tool_execution=tool_execution,
@@ -66,7 +81,8 @@ def handle_agent_chat_message(message: str, today: str) -> dict:
         "answer": final_answer,
         "selected_tool": tool_name,
         "tool_arguments": arguments,
-        "tool_result": tool_execution.get("result") if tool_execution.get("success") else tool_execution,
+        "tool_result": tool_execution.get("result") if success else tool_execution,
         "sources": sources,
         "raw_tool_selection": tool_selection,
+        "tool_call_log_id": log_entry["id"],
     }

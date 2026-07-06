@@ -31,6 +31,7 @@ def create_schema() -> None:
         """
         PRAGMA foreign_keys = ON;
 
+        DROP TABLE IF EXISTS agent_tool_calls;
         DROP TABLE IF EXISTS alert_history;
         DROP TABLE IF EXISTS supplier_updates;
         DROP TABLE IF EXISTS delivery_requirements;
@@ -40,6 +41,18 @@ def create_schema() -> None:
         DROP TABLE IF EXISTS parts;
         DROP TABLE IF EXISTS suppliers;
         DROP TABLE IF EXISTS projects;
+
+        CREATE TABLE agent_tool_calls (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_message TEXT NOT NULL,
+            selected_tool TEXT,
+            tool_arguments TEXT,
+            success INTEGER NOT NULL,
+            sources TEXT,
+            raw_tool_selection TEXT,
+            error TEXT,
+            created_at TEXT NOT NULL
+        );
 
         CREATE TABLE projects (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

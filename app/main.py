@@ -5,6 +5,7 @@ from app.tools.alert_tools import acknowledge_alert, get_open_alerts
 from app.tools.delivery_tools import get_delivery_details, get_upcoming_deliveries
 from app.tools.risk_tools import analyze_delivery_risk, analyze_upcoming_delivery_risks
 from app.tools.supplier_tools import get_supplier_updates
+from app.tools.agent_log_tools import get_agent_tool_call, get_recent_agent_tool_calls
 from app.agent.orchestrator import handle_chat_message
 from app.agent.tool_calling_agent import handle_agent_chat_message
 from app.schemas import AgentChatRequest, AgentChatResponse, ChatRequest, ChatResponse
@@ -180,3 +181,27 @@ def list_updates_for_supplier(supplier_code: str) -> dict:
         "supplier_code": supplier_code,
         "updates": updates,
     }
+
+
+@app.get("/agent/tool-calls")
+def list_agent_tool_calls(limit: int = 20) -> list[dict]:
+    """
+    Return recent agent tool-call logs.
+
+    This makes the agent observable:
+    user message, selected tool, arguments, success status and sources.
+    """
+    return get_recent_agent_tool_calls(limit=limit)
+
+
+@app.get("/agent/tool-calls/{call_id}")
+def get_agent_tool_call_by_id(call_id: int) -> dict:
+    """
+    Return one agent tool-call log by ID.
+    """
+    tool_call = get_agent_tool_call(call_id)
+
+    if tool_call is None:
+        raise HTTPException(status_code=404, detail="Agent tool call not found")
+
+    return tool_call
