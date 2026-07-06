@@ -3,6 +3,7 @@ from datetime import datetime
 from app.tools.delivery_tools import get_delivery_details
 from app.tools.inventory_tools import get_inventory_status
 from app.tools.purchase_order_tools import get_purchase_orders_for_part
+from app.tools.supplier_tools import get_supplier_updates
 
 
 def _days_between(start_date: str, end_date: str) -> int:
@@ -32,6 +33,7 @@ def analyze_delivery_risk(delivery_code: str, today: str) -> dict:
 
     risks = []
     recommended_actions = []
+    flagged_supplier_codes = set()
 
     days_until_delivery = _days_between(today, delivery["delivery_date"])
 
@@ -101,6 +103,30 @@ def analyze_delivery_risk(delivery_code: str, today: str) -> dict:
                     f"Contact {po['supplier_name']} to request updated ETA or expedited delivery."
                 )
 
+            if po["received"] == 0 and po["supplier_code"] not in flagged_supplier_codes:
+                supplier_updates = get_supplier_updates(supplier_code=po["supplier_code"])
+
+                if supplier_updates and supplier_updates[0]["severity"] in ("HIGH", "MEDIUM"):
+                    latest_update = supplier_updates[0]
+                    flagged_supplier_codes.add(po["supplier_code"])
+
+                    risks.append(
+                        {
+                            "level": latest_update["severity"],
+                            "reason": (
+                                f"{po['supplier_name']} reported a {latest_update['severity'].lower()} "
+                                f"severity update on {latest_update['update_date']}: "
+                                f"\"{latest_update['message']}\""
+                            ),
+                            "part_number": part_number,
+                            "supplier_name": po["supplier_name"],
+                            "source": "supplier_updates",
+                        }
+                    )
+                    recommended_actions.append(
+                        f"Review latest update from {po['supplier_name']} regarding part {part_number}."
+                    )
+
     if not risks:
         return {
             "delivery_code": delivery_code,
@@ -111,7 +137,13 @@ def analyze_delivery_risk(delivery_code: str, today: str) -> dict:
             "risk_level": "LOW",
             "reasons": ["No blocking issue detected from current data."],
             "recommended_actions": ["Continue monitoring."],
-            "sources": ["deliveries", "delivery_requirements", "inventory", "purchase_orders"],
+            "sources": [
+                "deliveries",
+                "delivery_requirements",
+                "inventory",
+                "purchase_orders",
+                "supplier_updates",
+            ],
         }
 
     risk_order = {"LOW": 1, "MEDIUM": 2, "HIGH": 3}
@@ -128,7 +160,13 @@ def analyze_delivery_risk(delivery_code: str, today: str) -> dict:
         "risk_level": highest_risk,
         "risks": risks,
         "recommended_actions": list(dict.fromkeys(recommended_actions)),
-        "sources": ["deliveries", "delivery_requirements", "inventory", "purchase_orders"],
+        "sources": [
+            "deliveries",
+            "delivery_requirements",
+            "inventory",
+            "purchase_orders",
+            "supplier_updates",
+        ],
     }
 
 
