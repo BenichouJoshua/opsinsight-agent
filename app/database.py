@@ -41,6 +41,7 @@ def create_schema() -> None:
         DROP TABLE IF EXISTS parts;
         DROP TABLE IF EXISTS suppliers;
         DROP TABLE IF EXISTS projects;
+        DROP TABLE IF EXISTS customers;
 
         CREATE TABLE agent_tool_calls (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,12 +55,23 @@ def create_schema() -> None:
             created_at TEXT NOT NULL
         );
 
+        CREATE TABLE customers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            account_status TEXT NOT NULL,
+            account_owner TEXT NOT NULL,
+            contract_value INTEGER NOT NULL
+        );
+
         CREATE TABLE projects (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             project_code TEXT NOT NULL UNIQUE,
             name TEXT NOT NULL,
             owner TEXT NOT NULL,
-            priority TEXT NOT NULL
+            priority TEXT NOT NULL,
+            customer_id INTEGER,
+            FOREIGN KEY (customer_id) REFERENCES customers(id)
         );
 
         CREATE TABLE suppliers (

@@ -10,6 +10,7 @@ from app.agent.orchestrator import handle_chat_message
 from app.agent.tool_calling_agent import handle_agent_chat_message
 from app.schemas import AgentChatRequest, AgentChatResponse, ChatRequest, ChatResponse
 from app.services.briefing_service import build_morning_briefing
+from app.services.business_impact_service import build_delivery_briefing
 
 
 app = FastAPI(
@@ -137,6 +138,24 @@ def get_delivery_risk(delivery_code: str, today: str = "2026-07-03") -> dict:
         )
 
     return risk
+
+
+@app.get("/risks/{delivery_code}/briefing")
+def get_delivery_business_briefing(delivery_code: str, today: str = "2026-07-03") -> dict:
+    """
+    Return the full manager briefing for a delivery: technical risk
+    combined with CRM account context (is this a strategic or at-risk
+    account, should it be escalated).
+    """
+    briefing = build_delivery_briefing(delivery_code=delivery_code, today=today)
+
+    if briefing["data"].get("found") is False:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Delivery {delivery_code} not found.",
+        )
+
+    return briefing
 
 
 @app.get("/alerts")

@@ -10,29 +10,54 @@ def seed_data() -> None:
     conn = get_connection()
     cursor = conn.cursor()
 
+    # Customers (mocked CRM)
+    cursor.execute(
+        """
+        INSERT INTO customers (customer_code, name, account_status, account_owner, contract_value)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        ("CUST-001", "Ministry of Defense - Program Orion", "STRATEGIC", "Noa Peretz", 4200000),
+    )
+
+    cursor.execute(
+        """
+        INSERT INTO customers (customer_code, name, account_status, account_owner, contract_value)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        ("CUST-002", "Northern Border Defense Authority", "AT_RISK", "Itai Shalev", 1800000),
+    )
+
+    cursor.execute(
+        """
+        INSERT INTO customers (customer_code, name, account_status, account_owner, contract_value)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        ("CUST-003", "Allied Systems Integrator", "STANDARD", "Roni Adler", 650000),
+    )
+
     # Projects
     cursor.execute(
         """
-        INSERT INTO projects (project_code, name, owner, priority)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO projects (project_code, name, owner, priority, customer_id)
+        VALUES (?, ?, ?, ?, ?)
         """,
-        ("PRJ-UAV", "UAV Camera Module", "Dana Cohen", "HIGH"),
+        ("PRJ-UAV", "UAV Camera Module", "Dana Cohen", "HIGH", 1),
     )
 
     cursor.execute(
         """
-        INSERT INTO projects (project_code, name, owner, priority)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO projects (project_code, name, owner, priority, customer_id)
+        VALUES (?, ?, ?, ?, ?)
         """,
-        ("PRJ-RADAR", "Radar Control Unit", "Eyal Levi", "HIGH"),
+        ("PRJ-RADAR", "Radar Control Unit", "Eyal Levi", "HIGH", 2),
     )
 
     cursor.execute(
         """
-        INSERT INTO projects (project_code, name, owner, priority)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO projects (project_code, name, owner, priority, customer_id)
+        VALUES (?, ?, ?, ?, ?)
         """,
-        ("PRJ-COMMS", "Secure Communication Unit", "Maya Bar", "MEDIUM"),
+        ("PRJ-COMMS", "Secure Communication Unit", "Maya Bar", "MEDIUM", 3),
     )
 
     # Suppliers

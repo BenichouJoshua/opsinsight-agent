@@ -70,4 +70,49 @@ TOOL_SELECTION_EVAL_CASES = [
         "expected_tool": "unknown",
         "expected_arguments": {},
     },
+    {
+        "name": "escalation / business impact",
+        "message": "Should D-102 be escalated given the account it ships to?",
+        "today": "2026-07-03",
+        "expected_tool": "build_delivery_briefing",
+        "expected_arguments": {
+            "delivery_code": "D-102",
+        },
+    },
+    {
+        "name": "raw delivery details",
+        "message": "What are the details of delivery D-310?",
+        "today": "2026-07-03",
+        "expected_tool": "get_delivery_details",
+        "expected_arguments": {
+            "delivery_code": "D-310",
+        },
+    },
+    {
+        "name": "inventory status for a part",
+        "message": "What's the inventory status of SENSOR-X19?",
+        "today": "2026-07-03",
+        "expected_tool": "get_inventory_status",
+        "expected_arguments": {
+            "part_number": "SENSOR-X19",
+        },
+    },
+    {
+        "name": "purchase orders for a part",
+        "message": "Show me purchase orders for BOARD-A12",
+        "today": "2026-07-03",
+        "expected_tool": "get_purchase_orders_for_part",
+        "expected_arguments": {
+            "part_number": "BOARD-A12",
+        },
+    },
+    {
+        "name": "supplier profile",
+        "message": "What's the profile of supplier SUP-A?",
+        "today": "2026-07-03",
+        "expected_tool": "get_supplier_profile",
+        "expected_arguments": {
+            "supplier_code": "SUP-A",
+        },
+    },
 ]

@@ -101,6 +101,60 @@ Arguments:
   "alert_code": "A-1001"
 }
 
+7. build_delivery_briefing
+Description:
+Use this when the user asks whether a delivery should be escalated, what the
+business impact is, or which customer account is affected, for a specific
+delivery code like D-102 or D-205. This combines the technical risk with the
+CRM account context (is the account STRATEGIC, AT_RISK, or STANDARD).
+
+Arguments:
+{
+  "delivery_code": "D-102",
+  "today": "YYYY-MM-DD"
+}
+
+8. get_delivery_details
+Description:
+Use this when the user asks for raw details about a delivery (delivery date,
+project, required parts) without asking about risk specifically, for a
+delivery code like D-102 or D-205.
+
+Arguments:
+{
+  "delivery_code": "D-102"
+}
+
+9. get_inventory_status
+Description:
+Use this when the user asks about stock or inventory for a specific part
+number, like SENSOR-X19 or BOARD-A12.
+
+Arguments:
+{
+  "part_number": "SENSOR-X19"
+}
+
+10. get_purchase_orders_for_part
+Description:
+Use this when the user asks about purchase orders for a specific part
+number, like SENSOR-X19 or BOARD-A12.
+
+Arguments:
+{
+  "part_number": "SENSOR-X19"
+}
+
+11. get_supplier_profile
+Description:
+Use this when the user asks about a specific supplier's profile, contact,
+or reliability score, for a supplier code like SUP-A, SUP-B, or SUP-C.
+
+Arguments:
+{
+  "supplier_code": "SUP-A"
+}
+
 If the user request cannot be answered with the available tools, return:
 {
   "tool_name": "unknown",

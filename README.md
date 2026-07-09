@@ -2,9 +2,9 @@
 
 OpsInsight Agent is a proof-of-concept manager assistant for supply chain and delivery risk analysis.
 
-The project simulates an industrial environment where operational data is spread across several internal systems: projects, deliveries, critical parts, inventory, purchase orders, suppliers, supplier updates, and alert history.
+The project simulates an industrial environment where operational data is spread across several internal systems: projects, deliveries, critical parts, inventory, purchase orders, suppliers, supplier updates, alert history, and a CRM holding customer account context.
 
-The assistant helps a manager identify delivery risks, understand why a risk exists, see which sources support the analysis, and decide what action should be taken.
+The assistant helps a manager identify delivery risks, understand why a risk exists, see which sources support the analysis, and decide what action should be taken — factoring in not just the technical supply-chain picture, but which customer account is affected.
 
 ---
 
@@ -33,6 +33,11 @@ In an industrial environment, delivery risks usually come from multiple connecte
 - a supplier update mentions possible delay
 - an existing alert has not been acknowledged
 
+A technical risk also does not carry the same weight for every customer.
+A HIGH risk delivery to a strategic or already at-risk account is a different
+priority than the same risk on a standard account — information that lives
+in a separate system (CRM), not in supply-chain data.
+
 A manager often needs to check several systems to understand the real situation.
 
 OpsInsight Agent reduces that effort by analyzing mocked operational data and producing clear, sourced, manager-facing insights.
@@ -47,6 +52,7 @@ The assistant can answer questions such as:
 - Which deliveries are at risk?
 - Is D-102 at risk?
 - Why is D-205 high risk?
+- Should D-102 be escalated given the account it ships to?
 - What did SUP-B say recently?
 - Show me open alerts.
 - Acknowledge A-1001.
@@ -64,13 +70,17 @@ The current version includes:
 - deterministic business tools
 - delivery risk analysis, combining inventory shortages, late purchase orders,
   and supplier update severity
+- CRM cross-reference: escalation logic that combines technical risk with
+  customer account status (STRATEGIC / AT_RISK / STANDARD)
 - supplier update retrieval
 - open alert retrieval
 - alert acknowledgment
 - FastAPI backend
 - deterministic assistant endpoint
 - Gemini-powered manager-facing responses
-- controlled LLM tool calling
+- controlled LLM tool calling, with the full set of business tools
+  (risk, business impact/CRM, deliveries, inventory, purchase orders,
+  suppliers, alerts) available to the LLM through an allowlisted registry
 - persistent agent tool-call logs
 - tool selection evaluation runner
 - automated pytest suite for business logic
@@ -79,9 +89,11 @@ The current version includes:
 
 ## Running Tests
 
-Business logic (`risk_tools`, `risk_service`, `alert_tools`, `delivery_tools`) is
-covered by an automated pytest suite. Every test runs against a temporary,
-seeded SQLite database, so it never touches the real `opsinsight.db`.
+Business logic (`risk_tools`, `risk_service`, `alert_tools`, `delivery_tools`,
+`customer_tools`, `business_impact_service`) and the LLM tool allowlist
+(`tool_registry`) are covered by an automated pytest suite. Every test runs
+against a temporary, seeded SQLite database, so it never touches the real
+`opsinsight.db`.
 
 ```bash
 pip install -r requirements.txt
@@ -114,11 +126,17 @@ curl http://localhost:8000/risks/D-102
 #    approved alternative part (BOARD-A12-ALT)
 curl http://localhost:8000/risks/D-205
 
-# 6. List open alerts and acknowledge one
+# 6. Cross-reference with the CRM: same HIGH risk, different business
+#    weight depending on the account (STRATEGIC vs AT_RISK vs STANDARD)
+curl http://localhost:8000/risks/D-102/briefing   # STRATEGIC account -> escalate
+curl http://localhost:8000/risks/D-205/briefing   # AT_RISK account -> escalate
+curl http://localhost:8000/risks/D-310/briefing   # STANDARD account, LOW risk -> no escalation
+
+# 7. List open alerts and acknowledge one
 curl http://localhost:8000/alerts
 curl -X POST http://localhost:8000/alerts/A-1001/ack
 
-# 7. Ask the LLM tool-calling agent directly (requires a Gemini API key in .env)
+# 8. Ask the LLM tool-calling agent directly (requires a Gemini API key in .env)
 curl -X POST http://localhost:8000/agent-chat \
   -H "Content-Type: application/json" \
   -d '{"message": "Why is D-205 at risk?", "today": "2026-07-03"}'
@@ -155,6 +173,7 @@ routing                agent
         Business Services
         risk_service
         briefing_service
+        business_impact_service  (risk x CRM account context)
                |
                v
         Deterministic Tools
@@ -164,7 +183,8 @@ routing                agent
         supplier_tools
         risk_tools
         alert_tools
+        customer_tools  (mocked CRM)
                |
                v
         SQLite Database
-        mocked operational systems
+        mocked operational systems, including a CRM-like customers table
