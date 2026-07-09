@@ -13,6 +13,44 @@ from app.services.briefing_service import build_morning_briefing
 from app.services.business_impact_service import build_delivery_briefing, list_escalations
 
 
+OPENAPI_TAGS = [
+    {
+        "name": "System",
+        "description": "Root/health checks and demo database seeding.",
+    },
+    {
+        "name": "Assistant",
+        "description": (
+            "Conversational entry points: deterministic intent routing "
+            "and the LLM tool-calling agent."
+        ),
+    },
+    {
+        "name": "Deliveries & Risk",
+        "description": "Delivery data and technical supply-chain risk analysis.",
+    },
+    {
+        "name": "Business Impact (CRM)",
+        "description": (
+            "Cross-references delivery risk with CRM customer account "
+            "context to decide what should be escalated."
+        ),
+    },
+    {
+        "name": "Alerts",
+        "description": "Open alerts and acknowledgment.",
+    },
+    {
+        "name": "Suppliers",
+        "description": "Supplier update retrieval.",
+    },
+    {
+        "name": "Agent Observability",
+        "description": "Audit trail of the LLM agent's tool-call decisions.",
+    },
+]
+
+
 app = FastAPI(
     title="OpsInsight Agent API",
     description=(
@@ -20,10 +58,11 @@ app = FastAPI(
         "and delivery risk analysis."
     ),
     version="0.1.0",
+    openapi_tags=OPENAPI_TAGS,
 )
 
 
-@app.get("/")
+@app.get("/", tags=["System"], include_in_schema=False)
 def root() -> dict:
     return {
         "message": "OpsInsight Agent API is running.",
@@ -32,7 +71,7 @@ def root() -> dict:
     }
 
 
-@app.get("/health")
+@app.get("/health", tags=["System"], include_in_schema=False)
 def health_check() -> dict:
     return {
         "status": "ok",
@@ -41,7 +80,7 @@ def health_check() -> dict:
     }
 
 
-@app.post("/seed")
+@app.post("/seed", tags=["System"])
 def seed_database() -> dict:
     seed_data()
     return {
@@ -50,7 +89,7 @@ def seed_database() -> dict:
     }
 
 
-@app.post("/chat", response_model=ChatResponse)
+@app.post("/chat", response_model=ChatResponse, tags=["Assistant"])
 def chat(request: ChatRequest) -> ChatResponse:
     """
     Chat with the assistant.
@@ -68,7 +107,7 @@ def chat(request: ChatRequest) -> ChatResponse:
     return ChatResponse(**result)
 
 
-@app.post("/agent-chat", response_model=AgentChatResponse)
+@app.post("/agent-chat", response_model=AgentChatResponse, tags=["Assistant"])
 def agent_chat(request: AgentChatRequest) -> AgentChatResponse:
     """
     Chat with the LLM tool-calling agent.
@@ -86,7 +125,7 @@ def agent_chat(request: AgentChatRequest) -> AgentChatResponse:
     return AgentChatResponse(**result)
 
 
-@app.get("/briefing")
+@app.get("/briefing", tags=["Assistant"])
 def get_morning_briefing(today: str = "2026-07-03") -> dict:
     """
     Return the morning operational briefing.
@@ -94,7 +133,7 @@ def get_morning_briefing(today: str = "2026-07-03") -> dict:
     return build_morning_briefing(today=today)
 
 
-@app.get("/deliveries")
+@app.get("/deliveries", tags=["Deliveries & Risk"])
 def list_upcoming_deliveries(today: str = "2026-07-03", days: int = 14) -> dict:
     deliveries = get_upcoming_deliveries(today=today, days=days)
 
@@ -104,7 +143,7 @@ def list_upcoming_deliveries(today: str = "2026-07-03", days: int = 14) -> dict:
     }
 
 
-@app.get("/deliveries/{delivery_code}")
+@app.get("/deliveries/{delivery_code}", tags=["Deliveries & Risk"])
 def get_delivery(delivery_code: str) -> dict:
     delivery = get_delivery_details(delivery_code)
 
@@ -117,7 +156,7 @@ def get_delivery(delivery_code: str) -> dict:
     return delivery
 
 
-@app.get("/risks")
+@app.get("/risks", tags=["Deliveries & Risk"])
 def list_delivery_risks(today: str = "2026-07-03", days: int = 14) -> dict:
     risks = analyze_upcoming_delivery_risks(today=today, days=days)
 
@@ -127,7 +166,7 @@ def list_delivery_risks(today: str = "2026-07-03", days: int = 14) -> dict:
     }
 
 
-@app.get("/risks/{delivery_code}")
+@app.get("/risks/{delivery_code}", tags=["Deliveries & Risk"])
 def get_delivery_risk(delivery_code: str, today: str = "2026-07-03") -> dict:
     risk = analyze_delivery_risk(delivery_code=delivery_code, today=today)
 
@@ -140,7 +179,7 @@ def get_delivery_risk(delivery_code: str, today: str = "2026-07-03") -> dict:
     return risk
 
 
-@app.get("/risks/{delivery_code}/briefing")
+@app.get("/risks/{delivery_code}/briefing", tags=["Business Impact (CRM)"])
 def get_delivery_business_briefing(delivery_code: str, today: str = "2026-07-03") -> dict:
     """
     Return the full manager briefing for a delivery: technical risk
@@ -158,7 +197,7 @@ def get_delivery_business_briefing(delivery_code: str, today: str = "2026-07-03"
     return briefing
 
 
-@app.get("/escalations")
+@app.get("/escalations", tags=["Business Impact (CRM)"])
 def list_delivery_escalations(today: str = "2026-07-03", days: int = 14) -> dict:
     """
     Return every upcoming delivery that should be escalated: technical
@@ -167,7 +206,7 @@ def list_delivery_escalations(today: str = "2026-07-03", days: int = 14) -> dict
     return list_escalations(today=today, days=days)
 
 
-@app.get("/alerts")
+@app.get("/alerts", tags=["Alerts"])
 def list_open_alerts() -> dict:
     alerts = get_open_alerts()
 
@@ -177,7 +216,7 @@ def list_open_alerts() -> dict:
     }
 
 
-@app.post("/alerts/{alert_code}/ack")
+@app.post("/alerts/{alert_code}/ack", tags=["Alerts"])
 def acknowledge_existing_alert(alert_code: str) -> dict:
     result = acknowledge_alert(alert_code)
 
@@ -190,7 +229,7 @@ def acknowledge_existing_alert(alert_code: str) -> dict:
     return result
 
 
-@app.get("/supplier-updates")
+@app.get("/supplier-updates", tags=["Suppliers"])
 def list_supplier_updates() -> dict:
     updates = get_supplier_updates()
 
@@ -200,7 +239,7 @@ def list_supplier_updates() -> dict:
     }
 
 
-@app.get("/supplier-updates/{supplier_code}")
+@app.get("/supplier-updates/{supplier_code}", tags=["Suppliers"])
 def list_updates_for_supplier(supplier_code: str) -> dict:
     updates = get_supplier_updates(supplier_code=supplier_code)
 
@@ -211,7 +250,7 @@ def list_updates_for_supplier(supplier_code: str) -> dict:
     }
 
 
-@app.get("/agent/tool-calls")
+@app.get("/agent/tool-calls", tags=["Agent Observability"])
 def list_agent_tool_calls(limit: int = 20) -> list[dict]:
     """
     Return recent agent tool-call logs.
@@ -222,7 +261,7 @@ def list_agent_tool_calls(limit: int = 20) -> list[dict]:
     return get_recent_agent_tool_calls(limit=limit)
 
 
-@app.get("/agent/tool-calls/{call_id}")
+@app.get("/agent/tool-calls/{call_id}", tags=["Agent Observability"])
 def get_agent_tool_call_by_id(call_id: int) -> dict:
     """
     Return one agent tool-call log by ID.
