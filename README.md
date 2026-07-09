@@ -83,6 +83,10 @@ The current version includes:
 - controlled LLM tool calling, with the full set of business tools
   (risk, business impact/CRM, deliveries, inventory, purchase orders,
   suppliers, alerts) available to the LLM through an allowlisted registry
+- resilient agent: if the LLM is disabled or the call fails (bad key,
+  quota, network), the agent falls back to deterministic keyword-based
+  tool selection instead of crashing, and reports `llm_used`/`llm_error`
+  transparently so the manager knows whether AI was actually involved
 - persistent agent tool-call logs
 - tool selection evaluation runner
 - automated pytest suite for business logic
@@ -142,7 +146,8 @@ curl http://localhost:8000/escalations
 curl http://localhost:8000/alerts
 curl -X POST http://localhost:8000/alerts/A-1001/ack
 
-# 9. Ask the LLM tool-calling agent directly (requires a Gemini API key in .env)
+# 9. Ask the LLM tool-calling agent directly
+#    (requires ENABLE_LLM=true and LLM_API_KEY set in .env; currently backed by Gemini)
 curl -X POST http://localhost:8000/agent-chat \
   -H "Content-Type: application/json" \
   -d '{"message": "Why is D-205 at risk?", "today": "2026-07-03"}'

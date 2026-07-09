@@ -2,6 +2,7 @@ import json
 
 from app.tools.agent_log_tools import log_agent_tool_call
 from app.agent.llm_client import generate_manager_answer, select_tool_with_llm
+from app.agent.orchestrator import select_tool_deterministically
 from app.agent.tool_registry import execute_tool
 
 
@@ -29,14 +30,23 @@ def handle_agent_chat_message(message: str, today: str) -> dict:
 
     Steps:
     1. Ask the LLM to select a tool.
-    2. Validate and execute the selected tool through the registry.
-    3. Log the tool decision and execution result.
-    4. Ask the LLM to generate a final manager-facing answer from the tool result.
+    2. If the LLM is disabled or the call fails, fall back to deterministic
+       keyword-based tool selection so the agent keeps working, and make
+       that fallback visible in the response.
+    3. Validate and execute the selected tool through the registry.
+    4. Log the tool decision and execution result.
+    5. Ask the LLM to generate a final manager-facing answer from the tool result.
     """
     tool_selection = select_tool_with_llm(
         user_message=message,
         today=today,
     )
+
+    llm_used = tool_selection.get("llm_used", False)
+    llm_error = tool_selection.get("llm_error")
+
+    if not llm_used:
+        tool_selection = select_tool_deterministically(message=message, today=today)
 
     tool_name = tool_selection.get("tool_name", "unknown")
     arguments = tool_selection.get("arguments", {})
@@ -77,6 +87,13 @@ def handle_agent_chat_message(message: str, today: str) -> dict:
         fallback_answer=fallback_answer,
     )
 
+    if llm_error:
+        final_answer = (
+            f"[Note: the AI tool-selection layer failed ({llm_error}); "
+            f"this answer used deterministic keyword matching instead.]\n\n"
+            + final_answer
+        )
+
     return {
         "answer": final_answer,
         "selected_tool": tool_name,
@@ -85,4 +102,6 @@ def handle_agent_chat_message(message: str, today: str) -> dict:
         "sources": sources,
         "raw_tool_selection": tool_selection,
         "tool_call_log_id": log_entry["id"],
+        "llm_used": llm_used,
+        "llm_error": llm_error,
     }

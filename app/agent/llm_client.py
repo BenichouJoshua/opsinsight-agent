@@ -20,18 +20,20 @@ def is_llm_enabled() -> bool:
 
 def get_model_name() -> str:
     """
-    Return the configured Gemini model name.
+    Return the configured LLM model name.
     """
-    return os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    return os.getenv("LLM_MODEL", "gemini-2.5-flash")
 
 
 def get_client() -> genai.Client:
     """
-    Create a Gemini client.
+    Create the LLM client.
 
-    The SDK reads GEMINI_API_KEY from the environment.
+    Currently backed by Gemini (google-genai). This is the only function
+    in the project that references the underlying SDK; swapping providers
+    means changing this function's internals, not any of its callers.
     """
-    return genai.Client()
+    return genai.Client(api_key=os.getenv("LLM_API_KEY"))
 
 
 def _extract_json_object(text: str) -> dict:
@@ -63,35 +65,57 @@ def select_tool_with_llm(user_message: str, today: str) -> dict:
 
     This does not execute the tool.
     It only returns the selected tool call.
+
+    Every return path includes "llm_used" so callers know whether the
+    selection actually came from the model. If the LLM is enabled but the
+    call fails (bad/missing key, network, quota), the exception is caught
+    here and reported via "llm_error" instead of crashing the request, so
+    the caller can fall back to deterministic tool selection.
     """
     if not is_llm_enabled():
         return {
             "tool_name": "unknown",
             "arguments": {},
+            "llm_used": False,
+            "llm_error": None,
         }
 
-    client = get_client()
+    try:
+        client = get_client()
 
-    prompt = (
-        TOOL_SELECTION_PROMPT
-        + "\n\nUser message:\n"
-        + user_message
-        + "\n\nSimulated today date:\n"
-        + today
-    )
+        prompt = (
+            TOOL_SELECTION_PROMPT
+            + "\n\nUser message:\n"
+            + user_message
+            + "\n\nSimulated today date:\n"
+            + today
+        )
 
-    response = client.models.generate_content(
-        model=get_model_name(),
-        contents=prompt,
-    )
+        response = client.models.generate_content(
+            model=get_model_name(),
+            contents=prompt,
+        )
 
-    if not response.text:
+        if not response.text:
+            return {
+                "tool_name": "unknown",
+                "arguments": {},
+                "llm_used": True,
+                "llm_error": None,
+            }
+
+        selection = _extract_json_object(response.text)
+        selection["llm_used"] = True
+        selection["llm_error"] = None
+        return selection
+
+    except Exception as exc:
         return {
             "tool_name": "unknown",
             "arguments": {},
+            "llm_used": False,
+            "llm_error": str(exc),
         }
-
-    return _extract_json_object(response.text)
 
 
 def generate_manager_answer(

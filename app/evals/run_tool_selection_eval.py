@@ -44,6 +44,27 @@ def _run_single_case(case: dict) -> dict:
             today=case["today"],
         )
 
+        llm_error = selection.get("llm_error")
+
+        if llm_error:
+            # select_tool_with_llm catches its own exceptions and reports
+            # them via llm_error instead of raising, so a failed call
+            # (rate limit, bad key, network) must be classified as ERROR
+            # here too -- otherwise it silently looks like the LLM chose
+            # "unknown" on purpose, which is a wrong decision, not a
+            # technical failure.
+            return {
+                "name": case["name"],
+                "message": case["message"],
+                "expected_tool": case["expected_tool"],
+                "actual_tool": None,
+                "expected_arguments": case["expected_arguments"],
+                "actual_arguments": {},
+                "status": "ERROR",
+                "passed": False,
+                "errors": [f"LLM call failed: {llm_error}"],
+            }
+
         actual_tool = selection.get("tool_name")
         actual_arguments = selection.get("arguments", {})
 

@@ -33,6 +33,53 @@ def _extract_supplier_code(message: str) -> str | None:
     return match.group(0).upper()
 
 
+def select_tool_deterministically(message: str, today: str) -> dict:
+    """
+    Keyword-based tool selection, with no LLM involved.
+
+    Used as a fallback for the LLM tool-calling agent when the LLM layer
+    is disabled or fails, so the agent stays functional without AI. This
+    only covers the tools reachable by simple keyword/code matching; it is
+    intentionally less capable than LLM-based selection.
+    """
+    normalized = message.lower().strip()
+
+    if any(word in normalized for word in ["morning", "briefing", "today", "priority"]):
+        return {"tool_name": "build_morning_briefing", "arguments": {"today": today}}
+
+    if "ack" in normalized or "acknowledge" in normalized:
+        alert_code = _extract_alert_code(message)
+
+        if alert_code is None:
+            return {"tool_name": "unknown", "arguments": {}}
+
+        return {"tool_name": "acknowledge_alert", "arguments": {"alert_code": alert_code}}
+
+    if "alert" in normalized:
+        return {"tool_name": "get_open_alerts", "arguments": {}}
+
+    supplier_code = _extract_supplier_code(message)
+
+    if "supplier" in normalized or supplier_code:
+        return {
+            "tool_name": "get_supplier_updates",
+            "arguments": {"supplier_code": supplier_code},
+        }
+
+    if "risk" in normalized or "delay" in normalized or "blocked" in normalized:
+        delivery_code = _extract_delivery_code(message)
+
+        if delivery_code:
+            return {
+                "tool_name": "explain_delivery_risk",
+                "arguments": {"delivery_code": delivery_code, "today": today},
+            }
+
+        return {"tool_name": "get_risk_summary", "arguments": {"today": today}}
+
+    return {"tool_name": "unknown", "arguments": {}}
+
+
 def _build_response(
     user_message: str,
     intent: str,
@@ -117,8 +164,9 @@ def handle_chat_message(message: str, today: str) -> dict:
             sources=["alert_history"],
         )
 
-    if "supplier" in normalized:
-        supplier_code = _extract_supplier_code(message)
+    supplier_code = _extract_supplier_code(message)
+
+    if "supplier" in normalized or supplier_code:
         updates = get_supplier_updates(supplier_code=supplier_code)
 
         if supplier_code:

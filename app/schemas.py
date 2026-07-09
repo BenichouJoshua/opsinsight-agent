@@ -32,3 +32,5 @@ class AgentChatResponse(BaseModel):
     sources: list[str] = []
     raw_tool_selection: dict | None = None
     tool_call_log_id: int | None = None
+    llm_used: bool = False
+    llm_error: str | None = None
