@@ -53,6 +53,7 @@ The assistant can answer questions such as:
 - Is D-102 at risk?
 - Why is D-205 high risk?
 - Should D-102 be escalated given the account it ships to?
+- Which strategic or at-risk accounts have a delivery at risk this month?
 - What did SUP-B say recently?
 - Show me open alerts.
 - Acknowledge A-1001.
@@ -71,7 +72,8 @@ The current version includes:
 - delivery risk analysis, combining inventory shortages, late purchase orders,
   and supplier update severity
 - CRM cross-reference: escalation logic that combines technical risk with
-  customer account status (STRATEGIC / AT_RISK / STANDARD)
+  customer account status (STRATEGIC / AT_RISK / STANDARD), both for a
+  single delivery and as a cross-delivery escalation overview
 - supplier update retrieval
 - open alert retrieval
 - alert acknowledgment
@@ -129,14 +131,18 @@ curl http://localhost:8000/risks/D-205
 # 6. Cross-reference with the CRM: same HIGH risk, different business
 #    weight depending on the account (STRATEGIC vs AT_RISK vs STANDARD)
 curl http://localhost:8000/risks/D-102/briefing   # STRATEGIC account -> escalate
-curl http://localhost:8000/risks/D-205/briefing   # AT_RISK account -> escalate
-curl http://localhost:8000/risks/D-310/briefing   # STANDARD account, LOW risk -> no escalation
+curl http://localhost:8000/risks/D-520/briefing   # AT_RISK account -> escalate
+curl http://localhost:8000/risks/D-415/briefing   # STANDARD account, MEDIUM risk -> no escalation
 
-# 7. List open alerts and acknowledge one
+# 7. Cross-delivery view: every delivery that should be escalated right now,
+#    without asking about one delivery at a time
+curl http://localhost:8000/escalations
+
+# 8. List open alerts and acknowledge one
 curl http://localhost:8000/alerts
 curl -X POST http://localhost:8000/alerts/A-1001/ack
 
-# 8. Ask the LLM tool-calling agent directly (requires a Gemini API key in .env)
+# 9. Ask the LLM tool-calling agent directly (requires a Gemini API key in .env)
 curl -X POST http://localhost:8000/agent-chat \
   -H "Content-Type: application/json" \
   -d '{"message": "Why is D-205 at risk?", "today": "2026-07-03"}'

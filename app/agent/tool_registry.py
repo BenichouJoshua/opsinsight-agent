@@ -1,5 +1,5 @@
 from app.services.briefing_service import build_morning_briefing
-from app.services.business_impact_service import build_delivery_briefing
+from app.services.business_impact_service import build_delivery_briefing, list_escalations
 from app.services.risk_service import explain_delivery_risk, get_risk_summary
 from app.tools.alert_tools import acknowledge_alert, get_open_alerts
 from app.tools.delivery_tools import get_delivery_details
@@ -86,6 +86,18 @@ def execute_tool(tool_name: str, arguments: dict, today: str) -> dict:
         result = build_delivery_briefing(
             delivery_code=delivery_code,
             today=arguments.get("today", today),
+        )
+        return {
+            "success": True,
+            "tool_name": tool_name,
+            "result": result,
+            "sources": result.get("sources", []),
+        }
+
+    if tool_name == "list_escalations":
+        result = list_escalations(
+            today=arguments.get("today", today),
+            days=arguments.get("days", 14),
         )
         return {
             "success": True,

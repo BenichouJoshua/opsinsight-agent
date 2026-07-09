@@ -35,17 +35,21 @@ def test_explain_delivery_risk_not_found(test_db):
     assert explanation["sources"] == ["deliveries"]
 
 
-def test_get_risk_summary_default_window_counts_high_only(test_db):
+def test_get_risk_summary_default_window_counts_by_level(test_db):
     summary = get_risk_summary(today=TODAY)
 
     data = summary["data"]
-    assert [risk["delivery_code"] for risk in data["high_risks"]] == ["D-102", "D-205"]
-    assert data["medium_risks"] == []
+    assert [risk["delivery_code"] for risk in data["high_risks"]] == [
+        "D-102",
+        "D-520",
+        "D-205",
+    ]
+    assert [risk["delivery_code"] for risk in data["medium_risks"]] == ["D-415"]
     assert data["low_risks"] == []
 
-    assert "2 high risk, 0 medium risk, and 0 low risk deliveries" in summary["answer"]
-    assert "High risk deliveries: D-102, D-205." in summary["answer"]
-    assert "Medium risk deliveries" not in summary["answer"]
+    assert "3 high risk, 1 medium risk, and 0 low risk deliveries" in summary["answer"]
+    assert "High risk deliveries: D-102, D-520, D-205." in summary["answer"]
+    assert "Medium risk deliveries: D-415." in summary["answer"]
 
 
 def test_get_risk_summary_widened_window_includes_medium_and_low(test_db):
@@ -54,9 +58,16 @@ def test_get_risk_summary_widened_window_includes_medium_and_low(test_db):
     summary = get_risk_summary(today=TODAY, days=20)
     data = summary["data"]
 
-    assert [risk["delivery_code"] for risk in data["high_risks"]] == ["D-102", "D-205"]
-    assert [risk["delivery_code"] for risk in data["medium_risks"]] == ["D-MEDIUM-TEST"]
+    assert [risk["delivery_code"] for risk in data["high_risks"]] == [
+        "D-102",
+        "D-520",
+        "D-205",
+    ]
+    assert [risk["delivery_code"] for risk in data["medium_risks"]] == [
+        "D-415",
+        "D-MEDIUM-TEST",
+    ]
     assert [risk["delivery_code"] for risk in data["low_risks"]] == ["D-310"]
 
-    assert "2 high risk, 1 medium risk, and 1 low risk deliveries" in summary["answer"]
-    assert "Medium risk deliveries: D-MEDIUM-TEST." in summary["answer"]
+    assert "3 high risk, 2 medium risk, and 1 low risk deliveries" in summary["answer"]
+    assert "Medium risk deliveries: D-415, D-MEDIUM-TEST." in summary["answer"]

@@ -51,7 +51,7 @@ def test_get_open_alerts(test_db):
     result = execute_tool("get_open_alerts", {}, today=TODAY)
 
     assert result["success"] is True
-    assert result["result"]["alerts"][0]["alert_code"] == "A-1001"
+    assert len(result["result"]["alerts"]) == 2
 
 
 def test_acknowledge_alert_missing_argument(test_db):
@@ -77,6 +77,14 @@ def test_build_delivery_briefing_escalates_strategic_account(test_db):
     assert result["success"] is True
     assert result["result"]["escalate"] is True
     assert "customers" in result["sources"]
+
+
+def test_list_escalations(test_db):
+    result = execute_tool("list_escalations", {}, today=TODAY)
+
+    assert result["success"] is True
+    codes = [item["delivery_code"] for item in result["result"]["data"]["escalations"]]
+    assert codes == ["D-102", "D-520", "D-205"]
 
 
 def test_build_delivery_briefing_missing_argument(test_db):

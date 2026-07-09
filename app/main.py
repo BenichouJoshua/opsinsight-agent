@@ -10,7 +10,7 @@ from app.agent.orchestrator import handle_chat_message
 from app.agent.tool_calling_agent import handle_agent_chat_message
 from app.schemas import AgentChatRequest, AgentChatResponse, ChatRequest, ChatResponse
 from app.services.briefing_service import build_morning_briefing
-from app.services.business_impact_service import build_delivery_briefing
+from app.services.business_impact_service import build_delivery_briefing, list_escalations
 
 
 app = FastAPI(
@@ -156,6 +156,15 @@ def get_delivery_business_briefing(delivery_code: str, today: str = "2026-07-03"
         )
 
     return briefing
+
+
+@app.get("/escalations")
+def list_delivery_escalations(today: str = "2026-07-03", days: int = 14) -> dict:
+    """
+    Return every upcoming delivery that should be escalated: technical
+    risk HIGH/MEDIUM combined with a STRATEGIC or AT_RISK customer account.
+    """
+    return list_escalations(today=today, days=days)
 
 
 @app.get("/alerts")

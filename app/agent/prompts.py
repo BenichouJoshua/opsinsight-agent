@@ -155,6 +155,20 @@ Arguments:
   "supplier_code": "SUP-A"
 }
 
+12. list_escalations
+Description:
+Use this when the user asks a question that spans multiple deliveries and
+customer accounts at once, such as "which strategic or at-risk accounts
+have a delivery at risk", "what should be escalated", or "give me the
+combined risk and CRM picture across all deliveries". Do not use this for
+a single specific delivery code (use build_delivery_briefing instead).
+
+Arguments:
+{
+  "today": "YYYY-MM-DD",
+  "days": 14
+}
+
 If the user request cannot be answered with the available tools, return:
 {
   "tool_name": "unknown",

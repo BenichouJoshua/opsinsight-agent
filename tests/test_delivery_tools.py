@@ -7,14 +7,14 @@ def test_get_upcoming_deliveries_uses_default_window(test_db):
     deliveries = get_upcoming_deliveries(today=TODAY)
 
     codes = [delivery["delivery_code"] for delivery in deliveries]
-    assert codes == ["D-102", "D-205"]
+    assert codes == ["D-102", "D-520", "D-415", "D-205"]
 
 
 def test_get_upcoming_deliveries_widened_window_includes_later_delivery(test_db):
     deliveries = get_upcoming_deliveries(today=TODAY, days=20)
 
     codes = [delivery["delivery_code"] for delivery in deliveries]
-    assert codes == ["D-102", "D-205", "D-310"]
+    assert codes == ["D-102", "D-520", "D-415", "D-205", "D-310"]
 
 
 def test_get_upcoming_deliveries_empty_when_none_in_range(test_db):

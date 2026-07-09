@@ -115,4 +115,11 @@ TOOL_SELECTION_EVAL_CASES = [
             "supplier_code": "SUP-A",
         },
     },
+    {
+        "name": "cross-account escalation overview",
+        "message": "Which strategic or at-risk accounts have a delivery at risk this month?",
+        "today": "2026-07-03",
+        "expected_tool": "list_escalations",
+        "expected_arguments": {},
+    },
 ]
