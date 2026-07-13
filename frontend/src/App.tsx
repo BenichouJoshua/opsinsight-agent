@@ -6,6 +6,7 @@ import { EscalationsPage } from "./pages/EscalationsPage";
 import { AlertsPage } from "./pages/AlertsPage";
 import { SuppliersPage } from "./pages/SuppliersPage";
 import { AssistantPage } from "./pages/AssistantPage";
+import { AgentLogsPage } from "./pages/AgentLogsPage";
 
 function App() {
   return (
@@ -17,6 +18,7 @@ function App() {
         <Route path="alerts" element={<AlertsPage />} />
         <Route path="suppliers" element={<SuppliersPage />} />
         <Route path="assistant" element={<AssistantPage />} />
+        <Route path="agent-logs" element={<AgentLogsPage />} />
       </Route>
     </Routes>
   );

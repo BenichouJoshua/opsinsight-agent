@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { to: "/alerts", label: "Alerts" },
   { to: "/suppliers", label: "Suppliers" },
   { to: "/assistant", label: "Assistant" },
+  { to: "/agent-logs", label: "Agent logs" },
 ];
 
 function navLinkClass(isActive: boolean) {

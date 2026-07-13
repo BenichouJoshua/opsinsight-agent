@@ -105,6 +105,7 @@ export interface AgentChatResponse {
   tool_call_log_id: number | null;
   llm_used: boolean;
   llm_error: string | null;
+  answer_error: string | null;
 }
 
 export interface ChatResponse {
@@ -123,5 +124,7 @@ export interface AgentToolCall {
   sources: string[];
   raw_tool_selection: Record<string, unknown>;
   error: string | null;
+  llm_used: boolean;
+  llm_error: string | null;
   created_at: string;
 }

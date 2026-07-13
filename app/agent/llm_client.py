@@ -124,7 +124,7 @@ def generate_manager_answer(
     structured_data: dict | list | None,
     sources: list[str],
     fallback_answer: str,
-) -> str:
+) -> tuple[str, str | None]:
     """
     Generate a manager-facing answer using Gemini.
 
@@ -135,10 +135,15 @@ def generate_manager_answer(
     - sources
     - the deterministic fallback answer
 
-    If the LLM is disabled or fails, return the fallback answer.
+    Returns (answer_text, error). If the LLM is disabled, error is None and
+    the fallback answer is returned unchanged. If the call fails, the
+    fallback answer is still returned as the text (never raises), and the
+    raw error is returned separately instead of being embedded in the
+    text -- callers/UIs decide how to surface it instead of it leaking
+    into user-facing prose.
     """
     if not is_llm_enabled():
-        return fallback_answer
+        return fallback_answer, None
 
     try:
         client = get_client()
@@ -163,13 +168,9 @@ def generate_manager_answer(
         )
 
         if not response.text:
-            return fallback_answer
+            return fallback_answer, None
 
-        return response.text
+        return response.text, None
 
     except Exception as exc:
-        return (
-            fallback_answer
-            + "\n\n"
-            + f"[LLM fallback used because answer generation failed: {exc}]"
-        )
+        return fallback_answer, str(exc)

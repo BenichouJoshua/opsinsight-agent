@@ -34,3 +34,4 @@ class AgentChatResponse(BaseModel):
     tool_call_log_id: int | None = None
     llm_used: bool = False
     llm_error: str | None = None
+    answer_error: str | None = None

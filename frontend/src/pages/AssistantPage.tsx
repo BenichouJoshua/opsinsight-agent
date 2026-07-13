@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
 import { api } from "../lib/api";
 import { useChat } from "../lib/ChatContext";
+import { ErrorNote } from "../components/ErrorNote";
 
 const SUGGESTIONS = [
   "Which deliveries are at risk?",
@@ -14,6 +15,7 @@ const SUGGESTIONS = [
 export function AssistantPage() {
   const [input, setInput] = useState("");
   const { turns, addTurn } = useChat();
+  const bottomRef = useRef<HTMLDivElement>(null);
 
   const chatMutation = useMutation({
     mutationFn: (message: string) => api.agentChat(message),
@@ -27,6 +29,12 @@ export function AssistantPage() {
     if (!message.trim() || chatMutation.isPending) return;
     chatMutation.mutate(message);
   }
+
+  // Jump to the latest message whenever the conversation changes, and when
+  // returning to this page, so the user never has to scroll manually.
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [turns.length, chatMutation.isPending]);
 
   return (
     <div className="mx-auto flex h-[calc(100vh-3rem)] max-w-3xl flex-col">
@@ -76,10 +84,23 @@ export function AssistantPage() {
               <div className="prose-sm max-w-none [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5">
                 <ReactMarkdown>{turn.response.answer}</ReactMarkdown>
               </div>
-              {!turn.response.llm_used && turn.response.sources.length > 0 && (
-                <p className="mt-2 text-xs text-slate-400">
-                  Sources: {turn.response.sources.join(", ")}
-                </p>
+              {(!turn.response.llm_used || turn.response.answer_error) &&
+                turn.response.sources.length > 0 && (
+                  <p className="mt-2 text-xs text-slate-400">
+                    Sources: {turn.response.sources.join(", ")}
+                  </p>
+                )}
+              {turn.response.llm_error && (
+                <ErrorNote
+                  label="Tool selection fell back to deterministic matching (AI call failed)"
+                  message={turn.response.llm_error}
+                />
+              )}
+              {turn.response.answer_error && (
+                <ErrorNote
+                  label="Answer formatting fell back to the raw result (AI call failed)"
+                  message={turn.response.answer_error}
+                />
               )}
             </div>
           </div>
@@ -89,6 +110,7 @@ export function AssistantPage() {
         {chatMutation.isError && (
           <p className="text-sm text-red-600">{String(chatMutation.error)}</p>
         )}
+        <div ref={bottomRef} />
       </div>
 
       <form

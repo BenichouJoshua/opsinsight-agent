@@ -12,11 +12,16 @@ def log_agent_tool_call(
     sources: list[str] | None,
     raw_tool_selection: dict | None,
     error: str | None = None,
+    llm_used: bool = True,
+    llm_error: str | None = None,
 ) -> dict:
     """
     Persist one agent tool-call decision and execution result.
 
-    This makes the agent observable and auditable.
+    This makes the agent observable and auditable. llm_used/llm_error
+    must be passed in from the original LLM selection, before any
+    deterministic fallback overwrites the tool selection -- otherwise
+    the log loses the fact that a fallback happened.
     """
     created_at = datetime.now().isoformat(timespec="seconds")
 
@@ -31,9 +36,11 @@ def log_agent_tool_call(
                 sources,
                 raw_tool_selection,
                 error,
+                llm_used,
+                llm_error,
                 created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user_message,
@@ -43,6 +50,8 @@ def log_agent_tool_call(
                 json.dumps(sources or []),
                 json.dumps(raw_tool_selection or {}),
                 error,
+                1 if llm_used else 0,
+                llm_error,
                 created_at,
             ),
         )
@@ -60,6 +69,8 @@ def log_agent_tool_call(
         "sources": sources or [],
         "raw_tool_selection": raw_tool_selection or {},
         "error": error,
+        "llm_used": llm_used,
+        "llm_error": llm_error,
         "created_at": created_at,
     }
 
@@ -82,6 +93,8 @@ def get_recent_agent_tool_calls(limit: int = 20) -> list[dict]:
                 sources,
                 raw_tool_selection,
                 error,
+                llm_used,
+                llm_error,
                 created_at
             FROM agent_tool_calls
             ORDER BY id DESC
@@ -109,6 +122,8 @@ def get_agent_tool_call(call_id: int) -> dict | None:
                 sources,
                 raw_tool_selection,
                 error,
+                llm_used,
+                llm_error,
                 created_at
             FROM agent_tool_calls
             WHERE id = ?
@@ -148,5 +163,7 @@ def _row_to_tool_call(row) -> dict:
         "sources": _safe_json_loads(row["sources"], []),
         "raw_tool_selection": _safe_json_loads(row["raw_tool_selection"], {}),
         "error": row["error"],
+        "llm_used": bool(row["llm_used"]),
+        "llm_error": row["llm_error"],
         "created_at": row["created_at"],
     }

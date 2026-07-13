@@ -52,6 +52,8 @@ def create_schema() -> None:
             sources TEXT,
             raw_tool_selection TEXT,
             error TEXT,
+            llm_used INTEGER NOT NULL DEFAULT 1,
+            llm_error TEXT,
             created_at TEXT NOT NULL
         );
 

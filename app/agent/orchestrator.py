@@ -94,7 +94,7 @@ def _build_response(
     Uses the LLM to improve the final answer if ENABLE_LLM=true.
     Falls back to deterministic answer otherwise.
     """
-    final_answer = generate_manager_answer(
+    final_answer, _ = generate_manager_answer(
         user_message=user_message,
         intent=intent,
         structured_data=data,

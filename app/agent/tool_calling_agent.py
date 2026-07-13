@@ -72,6 +72,8 @@ def handle_agent_chat_message(message: str, today: str) -> dict:
         sources=sources,
         raw_tool_selection=tool_selection,
         error=error,
+        llm_used=llm_used,
+        llm_error=llm_error,
     )
 
     fallback_answer = _fallback_answer_for_tool_result(
@@ -79,20 +81,13 @@ def handle_agent_chat_message(message: str, today: str) -> dict:
         tool_execution=tool_execution,
     )
 
-    final_answer = generate_manager_answer(
+    final_answer, answer_error = generate_manager_answer(
         user_message=message,
         intent=f"tool_call:{tool_name}",
         structured_data=tool_execution,
         sources=sources,
         fallback_answer=fallback_answer,
     )
-
-    if llm_error:
-        final_answer = (
-            f"[Note: the AI tool-selection layer failed ({llm_error}); "
-            f"this answer used deterministic keyword matching instead.]\n\n"
-            + final_answer
-        )
 
     return {
         "answer": final_answer,
@@ -104,4 +99,5 @@ def handle_agent_chat_message(message: str, today: str) -> dict:
         "tool_call_log_id": log_entry["id"],
         "llm_used": llm_used,
         "llm_error": llm_error,
+        "answer_error": answer_error,
     }
