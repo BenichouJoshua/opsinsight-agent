@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.seed import seed_data
 from app.tools.alert_tools import acknowledge_alert, get_open_alerts
@@ -59,6 +60,13 @@ app = FastAPI(
     ),
     version="0.1.0",
     openapi_tags=OPENAPI_TAGS,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 

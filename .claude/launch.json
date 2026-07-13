@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "/Users/josh/Documents/Elbit Project/opsinsight-agent/.venv/bin/uvicorn",
+      "runtimeArgs": ["app.main:app", "--reload", "--app-dir", "/Users/josh/Documents/Elbit Project/opsinsight-agent"],
+      "port": 8000
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd frontend && npm run dev"],
+      "port": 5173
+    }
+  ]
+}
