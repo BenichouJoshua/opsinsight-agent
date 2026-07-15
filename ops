@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+#
+# OpsInsight dev launcher.
+#
+#   ./ops            start backend (:8000) + frontend (:5173)
+#   ./ops up         same as above
+#   ./ops down       stop both
+#   ./ops back       start backend only
+#   ./ops front      start frontend only
+#   ./ops status     show what is running
+#   ./ops test       run the backend test suite
+#   ./ops logs       tail both log files
+#
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT"
+
+PY="$ROOT/.venv/bin/python"
+BACK_LOG="$ROOT/.back.log"
+FRONT_LOG="$ROOT/.front.log"
+BACK_PATTERN="uvicorn app.main:app"
+FRONT_PATTERN="vite"
+
+start_back() {
+  if pgrep -f "$BACK_PATTERN" >/dev/null; then
+    echo "backend  already running"
+  else
+    nohup "$PY" -m uvicorn app.main:app --port 8000 --reload >"$BACK_LOG" 2>&1 &
+    echo "backend  -> http://localhost:8000/docs   (log: .back.log)"
+  fi
+}
+
+start_front() {
+  if pgrep -f "$FRONT_PATTERN" >/dev/null; then
+    echo "frontend already running"
+  else
+    (cd "$ROOT/frontend" && nohup npm run dev >"$FRONT_LOG" 2>&1 &)
+    echo "frontend -> http://localhost:5173        (log: .front.log)"
+  fi
+}
+
+stop_pattern() {
+  if pkill -f "$1" 2>/dev/null; then
+    echo "$2 stopped"
+  else
+    echo "$2 not running"
+  fi
+}
+
+case "${1:-up}" in
+  up)
+    start_back
+    start_front
+    echo "Ready. Stop everything with: ./ops down"
+    ;;
+  back|backend) start_back ;;
+  front|frontend) start_front ;;
+  down|stop)
+    stop_pattern "$BACK_PATTERN" "backend "
+    stop_pattern "$FRONT_PATTERN" "frontend"
+    ;;
+  status)
+    pgrep -f "$BACK_PATTERN" >/dev/null && echo "backend : running" || echo "backend : stopped"
+    pgrep -f "$FRONT_PATTERN" >/dev/null && echo "frontend: running" || echo "frontend: stopped"
+    ;;
+  test) "$PY" -m pytest -q ;;
+  logs) tail -n 40 -f "$BACK_LOG" "$FRONT_LOG" ;;
+  *)
+    echo "Usage: ./ops [up|down|back|front|status|test|logs]"
+    exit 1
+    ;;
+esac
