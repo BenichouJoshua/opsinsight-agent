@@ -139,4 +139,9 @@ export interface AgentToolCall {
   llm_used: boolean;
   llm_error: string | null;
   created_at: string;
+  tool_result: unknown;
+  turn_id: string | null;
+  step_index: number | null;
+  agent_version: string;
+  answer: string | null;
 }

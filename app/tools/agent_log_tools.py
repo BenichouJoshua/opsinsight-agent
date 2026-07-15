@@ -14,6 +14,11 @@ def log_agent_tool_call(
     error: str | None = None,
     llm_used: bool = True,
     llm_error: str | None = None,
+    tool_result: dict | list | None = None,
+    turn_id: str | None = None,
+    step_index: int | None = None,
+    agent_version: str = "v1",
+    answer: str | None = None,
 ) -> dict:
     """
     Persist one agent tool-call decision and execution result.
@@ -22,6 +27,10 @@ def log_agent_tool_call(
     must be passed in from the original LLM selection, before any
     deterministic fallback overwrites the tool selection -- otherwise
     the log loses the fact that a fallback happened.
+
+    The multi-step agent (agent_version="v2") logs one row per tool it calls,
+    grouped by turn_id and ordered by step_index, and stores each tool's
+    result in tool_result so the whole reasoning chain is inspectable.
     """
     created_at = datetime.now().isoformat(timespec="seconds")
 
@@ -38,9 +47,14 @@ def log_agent_tool_call(
                 error,
                 llm_used,
                 llm_error,
-                created_at
+                created_at,
+                tool_result,
+                turn_id,
+                step_index,
+                agent_version,
+                answer
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user_message,
@@ -53,6 +67,11 @@ def log_agent_tool_call(
                 1 if llm_used else 0,
                 llm_error,
                 created_at,
+                json.dumps(tool_result) if tool_result is not None else None,
+                turn_id,
+                step_index,
+                agent_version,
+                answer,
             ),
         )
 
@@ -71,6 +90,11 @@ def log_agent_tool_call(
         "error": error,
         "llm_used": llm_used,
         "llm_error": llm_error,
+        "tool_result": tool_result,
+        "turn_id": turn_id,
+        "step_index": step_index,
+        "agent_version": agent_version,
+        "answer": answer,
         "created_at": created_at,
     }
 
@@ -95,7 +119,12 @@ def get_recent_agent_tool_calls(limit: int = 20) -> list[dict]:
                 error,
                 llm_used,
                 llm_error,
-                created_at
+                created_at,
+                tool_result,
+                turn_id,
+                step_index,
+                agent_version,
+                answer
             FROM agent_tool_calls
             ORDER BY id DESC
             LIMIT ?
@@ -124,7 +153,12 @@ def get_agent_tool_call(call_id: int) -> dict | None:
                 error,
                 llm_used,
                 llm_error,
-                created_at
+                created_at,
+                tool_result,
+                turn_id,
+                step_index,
+                agent_version,
+                answer
             FROM agent_tool_calls
             WHERE id = ?
             """,
@@ -165,5 +199,10 @@ def _row_to_tool_call(row) -> dict:
         "error": row["error"],
         "llm_used": bool(row["llm_used"]),
         "llm_error": row["llm_error"],
+        "tool_result": _safe_json_loads(row["tool_result"], None),
+        "turn_id": row["turn_id"],
+        "step_index": row["step_index"],
+        "agent_version": row["agent_version"],
+        "answer": row["answer"],
         "created_at": row["created_at"],
     }

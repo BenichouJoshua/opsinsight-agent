@@ -54,7 +54,12 @@ def create_schema() -> None:
             error TEXT,
             llm_used INTEGER NOT NULL DEFAULT 1,
             llm_error TEXT,
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            tool_result TEXT,
+            turn_id TEXT,
+            step_index INTEGER,
+            agent_version TEXT NOT NULL DEFAULT 'v1',
+            answer TEXT
         );
 
         CREATE TABLE customers (

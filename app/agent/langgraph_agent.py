@@ -13,10 +13,12 @@ in which order) and phrases the final manager-facing answer. The set of bound
 tools is the allowlist -- the LLM cannot call anything else.
 """
 
+import json
 import os
+import uuid
 from typing import Annotated, TypedDict
 
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langgraph.graph import START, StateGraph
@@ -25,6 +27,7 @@ from langgraph.prebuilt import ToolNode, tools_condition
 
 from app.agent.llm_client import get_model_name, is_llm_enabled
 from app.agent.prompts import SYSTEM_PROMPT
+from app.tools.agent_log_tools import log_agent_tool_call
 from app.services.briefing_service import build_morning_briefing
 from app.services.business_impact_service import build_delivery_briefing, list_escalations
 from app.services.risk_service import explain_delivery_risk, get_risk_summary
@@ -39,10 +42,32 @@ from app.tools.supplier_tools import get_supplier_profile, get_supplier_updates
 # The docstrings ARE the schema the LLM sees to decide when to call each tool.
 
 @tool
-def get_risk_summary_tool(today: str, days: int = 14) -> dict:
-    """Overview of which deliveries are at risk over the next `days` days from
-    `today` (YYYY-MM-DD). Use for general "what is at risk" questions."""
-    return get_risk_summary(today=today, days=days)
+def list_deliveries_at_risk_tool(today: str, days: int = 14) -> dict:
+    """List every upcoming delivery over the next `days` days from `today`
+    (YYYY-MM-DD) with ONLY its risk level: [{delivery_code, risk_level,
+    project_name}]. It deliberately does NOT include the reasons, parts, or
+    supplier info -- call explain_delivery_risk_tool for a specific delivery to
+    get the detailed breakdown."""
+    summary = get_risk_summary(today=today, days=days)
+    data = summary["data"]
+
+    def project(items):
+        return [
+            {
+                "delivery_code": r["delivery_code"],
+                "risk_level": r["risk_level"],
+                "project_name": r.get("project_name"),
+            }
+            for r in items
+        ]
+
+    return {
+        "deliveries": (
+            project(data["high_risks"])
+            + project(data["medium_risks"])
+            + project(data["low_risks"])
+        )
+    }
 
 
 @tool
@@ -133,7 +158,7 @@ def acknowledge_alert_tool(alert_code: str) -> dict:
 
 
 TOOLS = [
-    get_risk_summary_tool,
+    list_deliveries_at_risk_tool,
     explain_delivery_risk_tool,
     build_morning_briefing_tool,
     build_delivery_briefing_tool,
@@ -202,6 +227,106 @@ def _extract_tool_chain(messages: list[BaseMessage]) -> list[dict]:
     return chain
 
 
+def _parse_tool_result(content):
+    """Tool results come back as JSON strings from the tools node; parse them
+    into objects for logging, falling back to the raw string."""
+    if content is None or not isinstance(content, str):
+        return content
+    try:
+        return json.loads(content)
+    except (json.JSONDecodeError, ValueError):
+        return content
+
+
+def _extract_steps(messages: list[BaseMessage]) -> list[dict]:
+    """Pair each tool call with the result it produced, in order. This is what
+    makes the chain inspectable: for every step you can see what the tool
+    returned, and therefore why the LLM decided it still needed more."""
+    results = {}
+    for msg in messages:
+        if isinstance(msg, ToolMessage):
+            status = getattr(msg, "status", "success")
+            results[msg.tool_call_id] = (msg.content, status != "error")
+
+    steps = []
+    for msg in messages:
+        for call in getattr(msg, "tool_calls", None) or []:
+            content, success = results.get(call["id"], (None, True))
+            steps.append(
+                {
+                    "tool": call["name"],
+                    "arguments": call["args"],
+                    "result": _parse_tool_result(content),
+                    "success": success,
+                }
+            )
+    return steps
+
+
+def _log_turn(
+    user_message: str,
+    steps: list[dict],
+    no_tool_error: str | None = None,
+    answer: str | None = None,
+) -> None:
+    """Persist the turn for observability. Normally one row per tool call,
+    grouped by a shared turn_id and ordered by step_index. When the agent
+    produced no tool call, still record a single "no tool" row so the turn is
+    not invisible: a deliberate direct answer (no_tool_error=None) is logged as
+    success, an empty/failed answer is logged as failed with the error. The
+    final answer is stored on the first row of the turn so the whole exchange is
+    visible from the logs. Best-effort: a logging failure must never sink a
+    successful answer."""
+    turn_id = uuid.uuid4().hex
+
+    if not steps:
+        try:
+            log_agent_tool_call(
+                user_message=user_message,
+                selected_tool=None,
+                tool_arguments={},
+                success=no_tool_error is None,
+                sources=[],
+                raw_tool_selection={},
+                error=no_tool_error,
+                llm_used=True,
+                tool_result=None,
+                turn_id=turn_id,
+                step_index=0,
+                agent_version="v2",
+                answer=answer,
+            )
+        except Exception:
+            pass
+        return
+
+    for index, step in enumerate(steps):
+        try:
+            log_agent_tool_call(
+                user_message=user_message,
+                selected_tool=step["tool"],
+                tool_arguments=step["arguments"],
+                success=step["success"],
+                sources=[],
+                raw_tool_selection={},
+                llm_used=True,
+                tool_result=step["result"],
+                turn_id=turn_id,
+                step_index=index,
+                agent_version="v2",
+                answer=answer if index == 0 else None,
+            )
+        except Exception:
+            pass
+
+
+def _finish_reason(message: BaseMessage) -> str | None:
+    """The provider's reason for stopping (STOP, SAFETY, MAX_TOKENS,
+    MALFORMED_FUNCTION_CALL, ...). Useful to explain an empty response."""
+    meta = getattr(message, "response_metadata", None) or {}
+    return meta.get("finish_reason") or meta.get("finishReason")
+
+
 def _message_text(message: BaseMessage) -> str:
     content = message.content
     if isinstance(content, list):
@@ -237,10 +362,44 @@ def run_langgraph_agent(message: str, today: str) -> dict:
             "Call one or more tools to gather the data you need before answering, "
             "and base your final answer only on tool results."
         )
-        state = graph.invoke({"messages": [system, HumanMessage(message)]})
+        inputs = {"messages": [system, HumanMessage(message)]}
+
+        state = graph.invoke(inputs)
         messages = state["messages"]
+        answer = _message_text(messages[-1]) if messages else ""
+
+        # Gemini can occasionally return an empty candidate without raising
+        # (e.g. a malformed function call or a safety stop). These are often
+        # transient, so retry once before giving up.
+        if not answer.strip():
+            state = graph.invoke(inputs)
+            messages = state["messages"]
+            answer = _message_text(messages[-1]) if messages else ""
+
+        steps = _extract_steps(messages)
+
+        if not answer.strip():
+            # Still empty after a retry. Don't show a blank bubble or mislabel it
+            # as a deliberate no-tool answer -- surface it as a soft error the UI
+            # can display, capture the provider's finish_reason so we know why,
+            # and log the turn as failed.
+            reason = _finish_reason(messages[-1]) if messages else None
+            empty_error = f"The model returned an empty response (finish_reason={reason})."
+            fallback = (
+                "The assistant could not produce an answer for this request. "
+                "Please rephrase or try again."
+            )
+            _log_turn(message, steps, no_tool_error=empty_error, answer=fallback)
+            return {
+                "answer": fallback,
+                "tool_chain": _extract_tool_chain(messages),
+                "llm_used": True,
+                "llm_error": empty_error,
+            }
+
+        _log_turn(message, steps, answer=answer)
         return {
-            "answer": _message_text(messages[-1]) if messages else "",
+            "answer": answer,
             "tool_chain": _extract_tool_chain(messages),
             "llm_used": True,
             "llm_error": None,
