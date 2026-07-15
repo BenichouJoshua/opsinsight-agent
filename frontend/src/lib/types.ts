@@ -108,6 +108,18 @@ export interface AgentChatResponse {
   answer_error: string | null;
 }
 
+export interface AgentToolStep {
+  tool: string;
+  arguments: Record<string, unknown>;
+}
+
+export interface AgentChatV2Response {
+  answer: string;
+  tool_chain: AgentToolStep[];
+  llm_used: boolean;
+  llm_error: string | null;
+}
+
 export interface ChatResponse {
   intent: string;
   answer: string;

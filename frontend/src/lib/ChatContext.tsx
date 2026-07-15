@@ -1,10 +1,9 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
-import type { AgentChatResponse } from "./types";
+import type { AgentChatResponse, AgentChatV2Response } from "./types";
 
-export interface ChatTurn {
-  message: string;
-  response: AgentChatResponse;
-}
+export type ChatTurn =
+  | { mode: "v1"; message: string; response: AgentChatResponse }
+  | { mode: "v2"; message: string; response: AgentChatV2Response };
 
 interface ChatContextValue {
   turns: ChatTurn[];

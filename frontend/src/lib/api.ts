@@ -1,6 +1,7 @@
 import type {
   AckAlertResponse,
   AgentChatResponse,
+  AgentChatV2Response,
   AgentToolCall,
   AlertsListResponse,
   ChatResponse,
@@ -71,6 +72,12 @@ export const api = {
 
   agentChat: (message: string, today: string = DEMO_TODAY) =>
     request<AgentChatResponse>("/agent-chat", {
+      method: "POST",
+      body: JSON.stringify({ message, today }),
+    }),
+
+  agentChatV2: (message: string, today: string = DEMO_TODAY) =>
+    request<AgentChatV2Response>("/agent-chat/v2", {
       method: "POST",
       body: JSON.stringify({ message, today }),
     }),
