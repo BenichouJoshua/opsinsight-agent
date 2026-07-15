@@ -4,7 +4,7 @@ from app.agent.llm_client import select_tool_with_llm
 from app.evals.tool_selection_cases import TOOL_SELECTION_EVAL_CASES
 
 
-SECONDS_BETWEEN_CASES = 13
+SECONDS_BETWEEN_CASES = 1
 
 
 def _expected_arguments_match(
