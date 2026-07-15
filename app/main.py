@@ -9,7 +9,14 @@ from app.tools.supplier_tools import get_supplier_updates
 from app.tools.agent_log_tools import get_agent_tool_call, get_recent_agent_tool_calls
 from app.agent.orchestrator import handle_chat_message
 from app.agent.tool_calling_agent import handle_agent_chat_message
-from app.schemas import AgentChatRequest, AgentChatResponse, ChatRequest, ChatResponse
+from app.agent.langgraph_agent import run_langgraph_agent
+from app.schemas import (
+    AgentChatRequest,
+    AgentChatResponse,
+    AgentChatV2Response,
+    ChatRequest,
+    ChatResponse,
+)
 from app.services.briefing_service import build_morning_briefing
 from app.services.business_impact_service import build_delivery_briefing, list_escalations
 
@@ -131,6 +138,25 @@ def agent_chat(request: AgentChatRequest) -> AgentChatResponse:
     )
 
     return AgentChatResponse(**result)
+
+
+@app.post("/agent-chat/v2", response_model=AgentChatV2Response, tags=["Assistant"])
+def agent_chat_v2(request: AgentChatRequest) -> AgentChatV2Response:
+    """
+    Chat with the multi-step LLM agent (LangGraph).
+
+    Unlike /agent-chat (which selects exactly one tool), this runs a reasoning
+    loop: the LLM can call several tools in sequence before answering. The
+    business logic stays in the deterministic tools; the LLM only orchestrates
+    and phrases the final answer. `tool_chain` exposes every tool it called, in
+    order.
+    """
+    result = run_langgraph_agent(
+        message=request.message,
+        today=request.today,
+    )
+
+    return AgentChatV2Response(**result)
 
 
 @app.get("/briefing", tags=["Assistant"])
